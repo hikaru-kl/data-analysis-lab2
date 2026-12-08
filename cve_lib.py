@@ -1,3 +1,8 @@
+"""Общие функции для лабораторных работ по набору CVE: загрузка, валидация, очистка, статистика.
+
+Модуль используется и ноутбуком, и скриптом `lab1_eda_cve.py`, чтобы логика очистки и
+статистические формулы не расходились между ними.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,6 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+# Порядок категорий (для графиков и таблиц)
 AV_ORDER = ['NETWORK', 'ADJACENT', 'LOCAL', 'PHYSICAL']
 SEV_ORDER = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']
 JUNK_VENDORS = {'unknown', 'n/a', 'na', '-', ''}
@@ -14,6 +20,7 @@ CWE_PLACEHOLDERS = {'NVD-CWE-Other': np.nan, 'NVD-CWE-noinfo': np.nan}
 CVSS_VERSION_LABELS = {3.0: 'v3.0', 3.1: 'v3.1', 4.0: 'v4.0'}
 
 
+# --------------------------------------------------------------------------- загрузка
 def load_dataset(path: str | Path = 'cve_dataset.csv') -> pd.DataFrame:
     """Читает cve_dataset.csv и приводит типы (даты, год, версия CVSS)."""
     path = Path(path)
@@ -25,7 +32,7 @@ def load_dataset(path: str | Path = 'cve_dataset.csv') -> pd.DataFrame:
         df[c] = pd.to_datetime(df[c], format='mixed', errors='coerce')
     df['cvss_version'] = df['cvss_version'].map(CVSS_VERSION_LABELS)
     df['year'] = df['year'].astype('Int64')
-    for c in ('vendor', 'product'):
+    for c in ('vendor', 'product'):  # пустая строка при сборке = «не указан»
         df[c] = df[c].replace('', np.nan)
     return df
 
@@ -37,6 +44,7 @@ def severity_band(x: float):
     return 'NONE' if x == 0 else 'LOW' if x < 4 else 'MEDIUM' if x < 7 else 'HIGH' if x < 9 else 'CRITICAL'
 
 
+# --------------------------------------------------------------------------- валидация
 def validate(df: pd.DataFrame) -> pd.DataFrame:
     """Проверка целостности по классификации проблем качества данных (недопустимые значения,
     нарушение зависимости атрибутов, противоречивые/неинформативные записи)."""
@@ -78,6 +86,8 @@ def validate(df: pd.DataFrame) -> pd.DataFrame:
     out.attrs['snapshot'] = snapshot
     return out
 
+
+# --------------------------------------------------------------------------- очистка
 def clean(df: pd.DataFrame) -> pd.DataFrame:
     """Стандартизация и коррекция. Исходный DataFrame не изменяется."""
     df = df.copy()
@@ -87,6 +97,8 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     df['cwe_id'] = df['cwe_id'].replace(CWE_PLACEHOLDERS)
     return df
 
+
+# --------------------------------------------------------------------------- статистика
 def cramers_v(x: pd.Series, y: pd.Series) -> float:
     """V Крамера с поправкой Бергсма на смещение (для таблиц сопряжённости r × k)."""
     t = pd.crosstab(x, y)
